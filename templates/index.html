@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexGen Parking Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+
+<body>
+    <div id="toast-container"></div>
+    <div id="error-modal" class="modal hidden">
+        <div class="modal-content glass-panel error-panel" style="max-width: 400px;">
+            <h2><span class="warning-icon">⚠️</span> System Error</h2>
+            <p id="error-msg">Parking system data not initialized.</p>
+            <button onclick="closeErrorModal()" class="btn btn-primary">Acknowledge</button>
+        </div>
+    </div>
+
+    <!-- Live Telemetry Modal -->
+    <div id="slot-details-modal" class="modal hidden">
+        <div class="modal-content glass-panel"
+            style="max-width: 450px; text-align: left; animation: slideUp 0.3s ease-out;">
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 20px; margin-bottom: 20px;">
+                <h2
+                    style="margin: 0; font-size: 22px; display:flex; align-items:center; gap: 10px; color: var(--accent);">
+                    <i class="fas fa-satellite-dish"></i> Live Node Telemetry
+                </h2>
+                <button onclick="closeSlotModal()"
+                    style="background: none; border: none; color: #a0a5ba; font-size: 24px; cursor: pointer; transition: color 0.2s;"
+                    onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#a0a5ba'">&times;</button>
+            </div>
+
+            <div id="sd-body" style="font-size: 15px; color: #dcdde1; line-height: 1.8;">
+                <!-- Dynamically Populated via JS -->
+            </div>
+
+            <div
+                style="margin-top: 30px; display: flex; gap: 15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">
+                <button id="sd-btn-checkout" class="btn btn-danger"
+                    style="flex: 1; display:flex; justify-content:center; align-items:center; gap: 8px;">
+                    <i class="fas fa-sign-out-alt"></i> Execute Checkout
+                </button>
+                <button onclick="closeSlotModal()" class="btn" style="background:#2f3640; width: 30%;">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- START PORTAL / LOGIN PAGE -->
+    <div id="portal-container" class="portal-container pattern-bg">
+        <div class="portal-content glass-panel form-panel">
+            <div class="logo">
+                <h2>NexGen<span>Park</span></h2>
+                <p
+                    style="color: #7f8fa6; margin-top: 5px; font-weight: 600; font-size: 14px; text-transform: uppercase;">
+                    Central Terminal</p>
+            </div>
+
+            <div class="portal-tabs">
+                <div class="ptab active" id="tab-user" onclick="switchPortalTab('user')">User Area</div>
+                <div class="ptab" id="tab-admin" onclick="switchPortalTab('admin')">Staff Login</div>
+            </div>
+
+            <!-- Public User Search -->
+            <div id="public-search" class="portal-section">
+                <h3 style="color: #f5f6fa; text-align: center; margin-bottom: 20px;">Find My Vehicle</h3>
+                <div class="form-group">
+                    <input type="text" id="public-veh-no" placeholder="Enter Vehicle Code (e.g. MH02AB1234)">
+                </div>
+                <button class="btn btn-warning" onclick="publicSearchVehicle()">Locate Vehicle</button>
+
+                <div id="public-result" class="public-result hidden" style="margin-top: 25px; text-align: center;">
+                    <h2 class="text-green" id="pub-slot-no" style="font-size: 40px;">B4</h2>
+                    <p style="color: #a0a5ba; text-transform: uppercase; margin-top: 5px;">Level <span
+                            id="pub-floor">B</span></p>
+                    <p style="color: #f1c40f; font-size: 14px; margin-top: 5px; font-weight: bold;"><i
+                            class="fas fa-map-marker-alt"></i> <span id="pub-landmark">Near Elevator</span></p>
+                    <p style="color: #a0a5ba; font-size: 12px; margin-top: 10px;">Time In: <span id="pub-timein"
+                            class="text-main">10:30 AM</span></p>
+                </div>
+            </div>
+
+            <!-- Admin Login -->
+            <div id="admin-login" class="portal-section hidden">
+                <h3 style="color: #f5f6fa; text-align: center; margin-bottom: 20px;">Authorized Personnel Only</h3>
+                <form id="login-form">
+                    <div class="form-group">
+                        <label>Admin Username</label>
+                        <input type="text" id="admin-user" required autocomplete="username">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="admin-pass" required autocomplete="current-password">
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="margin-bottom: 15px;">Authenticate</button>
+                    <div style="text-align: center;">
+                        <a href="#" onclick="toggleRegister()"
+                            style="color: var(--accent); font-size: 13px; text-decoration: none;">Don't have an account?
+                            Register Staff</a>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Admin Register -->
+            <div id="admin-register" class="portal-section hidden">
+                <h3 style="color: #f5f6fa; text-align: center; margin-bottom: 20px;">Register New Staff</h3>
+                <form id="register-form">
+                    <div class="form-group">
+                        <label>New Username</label>
+                        <input type="text" id="reg-user" required autocomplete="username">
+                    </div>
+                    <div class="form-group">
+                        <label>New Password</label>
+                        <input type="password" id="reg-pass" required autocomplete="new-password">
+                    </div>
+                    <button type="submit" class="btn btn-warning" style="margin-bottom: 15px;">Register & Login</button>
+                    <div style="text-align: center;">
+                        <a href="#" onclick="toggleRegister()"
+                            style="color: var(--text-muted); font-size: 13px; text-decoration: none;">Back to Login</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <div class="app-container hidden" id="main-dashboard-app">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <div class="logo">
+                <h2>NexGen<span>Park</span></h2>
+                <div style="text-align: center; margin-top: 5px; font-size: 11px; color:#f1c40f; letter-spacing: 2px;">
+                    STAFF PORTAL</div>
+            </div>
+
+            <!-- MISSION CONTROL IDENTITY PANEL -->
+            <div
+                style="background: rgba(0,0,0,0.3); margin: 0 15px 20px; padding: 15px; border-radius: 8px; border-left: 3px solid var(--accent);">
+                <p style="color: #a0a5ba; font-size: 10px; text-transform: uppercase; margin: 0 0 5px 0;">Active Officer
+                </p>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <i class="fas fa-user-shield" style="color: var(--accent);"></i>
+                    <h3 id="panel-admin-name" style="color: #fff; margin: 0; font-size: 16px;">ADMIN STAFF</h3>
+                </div>
+            </div>
+
+
+
+            <ul class="nav-menu">
+                <li class="active" data-tab="dashboard">Dashboard</li>
+                <li data-tab="entry">Vehicle Entry</li>
+                <li data-tab="exit">Vehicle Exit & Bill</li>
+                <li data-tab="booking">Pre-Book Slot</li>
+                <li data-tab="threed-park">3D SmartPark</li>
+                <li data-tab="db">Vehicle Database</li>
+            </ul>
+            <div style="margin-top: auto;">
+                <button class="btn btn-danger" style="padding: 12px; font-size: 14px;" onclick="logoutAdmin()">Secure
+                    Logout</button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header section for alerts -->
+            <header class="top-header">
+                <div style="display: flex; gap: 20px; align-items: center;">
+                    <div class="status-indicator">
+                        <span class="dot live"></span> Live System Active
+                    </div>
+                    <!-- Alert Banner -->
+                    <div id="capacity-alert" class="alert-banner hidden">
+                        Warning: Parking is almost full!
+                    </div>
+                </div>
+                <!-- DIGITAL CLOCK PANEL -->
+                <!-- MODERN FUTURISTIC CLOCK -->
+                <div
+                    style="background: linear-gradient(135deg, rgba(52, 152, 219, 0.15), rgba(0,0,0,0.4)); padding: 15px 30px; border-radius: 12px; text-align: right; border: 1px solid var(--accent); box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5); backdrop-filter: blur(10px);">
+                    <div
+                        style="display: flex; gap: 15px; justify-content: flex-end; align-items: baseline; margin-bottom: 8px;">
+                        <span id="panel-day"
+                            style="color: var(--accent); font-weight: 800; font-size: 16px; letter-spacing: 4px; text-transform: uppercase;">DAY</span>
+                        <span id="panel-date"
+                            style="color: #fff; font-size: 14px; opacity: 0.8; font-weight: 500;">Date</span>
+                    </div>
+                    <div id="panel-time-standard"
+                        style="color: #fff; font-size: 42px; font-weight: 900; font-family: 'Space Mono', monospace; text-shadow: 0 0 20px var(--accent); line-height: 1;">
+                        00:00:00
+                    </div>
+                </div>
+            </header>
+
+            <!-- DASHBOARD TAB -->
+            <section id="dashboard" class="tab-content active">
+                <div class="stats-grid">
+                    <div class="stat-card glass-panel">
+                        <h3>Total Slots</h3>
+                        <p class="stat-value" id="tot-slots">0</p>
+                    </div>
+                    <div class="stat-card glass-panel text-green">
+                        <h3>Available</h3>
+                        <p class="stat-value" id="avail-slots">0</p>
+                    </div>
+                    <div class="stat-card glass-panel text-red">
+                        <h3>Occupied</h3>
+                        <p class="stat-value" id="occ-slots">0</p>
+                    </div>
+                    <div class="stat-card glass-panel text-blue">
+                        <h3>Today's Revenue</h3>
+                        <p class="stat-value">₹<span id="revenue">0</span></p>
+                    </div>
+                </div>
+
+                <!-- Multi-Floor View -->
+                <div class="floors-container" id="floors-container">
+                    <!-- Floors rendered dynamically -->
+                </div>
+            </section>
+
+            <!-- ENTRY TAB -->
+            <section id="entry" class="tab-content hidden glass-panel form-panel">
+                <h2>New Vehicle Entry</h2>
+                <form id="entry-form">
+                    <div class="form-group">
+                        <label>Vehicle Number</label>
+                        <div style="display:flex; gap: 10px;">
+                            <input type="text" id="entry-vehicle-no" placeholder="e.g. MH02AB1234" required
+                                style="flex:1;">
+                            <button type="button" class="btn" style="background:var(--accent); width:auto;"
+                                onclick="scanALPR()"><i class="fas fa-camera"></i> Scan</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Vehicle Type</label>
+                        <select id="entry-type">
+                            <option value="4-wheeler">4-Wheeler</option>
+                            <option value="2-wheeler">2-Wheeler</option>
+                            <option value="EV">Electric Vehicle (EV)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Priority (Optional)</label>
+                        <select id="entry-priority">
+                            <option value="">None</option>
+                            <option value="VIP">VIP</option>
+                            <option value="Disabled">Disabled</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Owner Email (Optional)</label>
+                        <input type="email" id="entry-email" placeholder="e.g. owner@gmail.com">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Allocate Best Slot</button>
+                </form>
+            </section>
+
+            <!-- EXIT TAB -->
+            <section id="exit" class="tab-content hidden glass-panel form-panel">
+                <h2>Vehicle Exit & Billing</h2>
+
+                <!-- Step 1: Search -->
+                <form id="exit-search-form">
+                    <div class="form-group">
+                        <label>Select Parked Vehicle</label>
+                        <div style="display:flex; gap: 10px;">
+                            <select id="exit-query" required style="flex:1;">
+                                <option value="">-- Select a Vehicle to Checkout --</option>
+                            </select>
+                            <button type="submit" class="btn btn-warning" style="width: auto; padding: 0 30px;">Fetch
+                                Details</button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Step 2: Preview -->
+                <div id="checkout-preview" class="hidden"
+                    style="margin-top: 30px; padding: 20px; background: rgba(0,0,0,0.5); border: 1px solid var(--accent); border-radius: 8px;">
+                    <h3 style="color: var(--accent); margin-bottom: 20px;">Ready for Checkout</h3>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                        <div>
+                            <span style="color:#7f8fa6; font-size:12px; text-transform:uppercase;">Vehicle Num</span>
+                            <div id="prev-veh" style="font-size: 20px; font-weight:800; font-family: monospace;">MH02...
+                            </div>
+                        </div>
+                        <div>
+                            <span style="color:#7f8fa6; font-size:12px; text-transform:uppercase;">Assigned Slot</span>
+                            <div id="prev-slot"
+                                style="font-size: 20px; font-weight:800; font-family: monospace; color: var(--danger);">
+                                A3</div>
+                        </div>
+                        <div>
+                            <span style="color:#7f8fa6; font-size:12px; text-transform:uppercase;">Time In</span>
+                            <div id="prev-timein" style="font-size: 16px; font-weight:600; color: #fff;">10:30 AM</div>
+                        </div>
+                        <div>
+                            <span style="color:#7f8fa6; font-size:12px; text-transform:uppercase;">Current Bill</span>
+                            <div id="prev-bill" style="font-size: 16px; font-weight:800; color: var(--success);">₹20.00
+                            </div>
+                        </div>
+                    </div>
+                    <button id="btn-confirm-checkout" class="btn btn-danger" style="width:100%;">Finalize & Print
+                        Bill</button>
+                </div>
+
+                <div id="bill-result" class="bill-panel hidden">
+                    <h3>Invoice Summary</h3>
+                    <div class="bill-details" id="bill-details">
+                    </div>
+                    <div style="margin-top: 25px; display: flex; gap: 15px;">
+                        <button class="btn" style="background:#2c3e50;" onclick="printBill()"><i
+                                class="fas fa-print"></i> Download PDF</button>
+                        <button class="btn text-blue" style="background:#2980b9;" onclick="emailBill()"><i
+                                class="fas fa-envelope"></i> Send to Gmail</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BOOKING TAB -->
+            <section id="booking" class="tab-content hidden glass-panel form-panel">
+                <h2>Pre-Book Parking Slot</h2>
+                <p class="info-text" style="color:#a0a5ba; margin-bottom:20px; font-size: 14px;">Bookings are
+                    automatically cancelled if vehicle doesn't arrive within 30 minutes.</p>
+                <form id="booking-form">
+                    <div class="form-group">
+                        <label>Vehicle Number</label>
+                        <input type="text" id="book-vehicle-no" placeholder="e.g. MH02AB1234" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Vehicle Type</label>
+                        <select id="book-type">
+                            <option value="4-wheeler">4-Wheeler</option>
+                            <option value="2-wheeler">2-Wheeler</option>
+                            <option value="EV">Electric Vehicle (EV)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-warning">Confirm Booking</button>
+                </form>
+                <div id="booking-result" class="booking-result hidden"
+                    style="margin-top:20px; padding: 15px; background: rgba(241,196,15,0.1); border: 1px solid var(--warning);">
+                </div>
+            </section>
+
+            <!-- 3D PARK TAB -->
+            <section id="threed-park" class="tab-content hidden glass-panel form-panel"
+                style="max-width: 100%; width: 100%; text-align: center;">
+                <h2>3D SmartPark View</h2>
+                <p
+                    style="color: #a0a5ba; margin-bottom: 20px; display: flex; justify-content: center; align-items: center; gap: 15px;">
+                    Dedicated 3D Viewer for Active Parked Vehicles
+                    <button onclick="reset3DCamera()" class="btn"
+                        style="background: rgba(52, 152, 219, 0.2); border: 1px solid var(--accent); padding: 5px 15px; font-size: 12px; width: auto;">Reset
+                        View</button>
+                </p>
+                <div id="threed-container"
+                    style="width: 100%; height: 90vh; display: block; position: relative; background: radial-gradient(circle at 50% 50%, #0a0f1d 0%, #050510 100%); border-radius: 15px; box-shadow: 0 0 60px rgba(0,0,0,0.9); border: 1px solid rgba(255,255,255,0.05);">
+                    <!-- Rendered by Three JS -->
+                </div>
+            </section>
+
+            <!-- DATABASE TAB -->
+            <section id="db" class="tab-content hidden glass-panel form-panel" style="max-width: 800px;">
+                <h2>Vehicle Database</h2>
+                <div style="overflow-x: auto;">
+                    <table
+                        style="width: 100%; border-collapse: collapse; margin-top: 20px; text-align: left; font-size: 14px;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid var(--accent); color: var(--accent);">
+                                <th style="padding: 12px;">Vehicle Code</th>
+                                <th style="padding: 12px;">Type</th>
+                                <th style="padding: 12px;">Visits</th>
+                                <th style="padding: 12px;">Last Seen</th>
+                            </tr>
+                        </thead>
+                        <tbody id="db-table-body">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/script.js"></script>
+</body>
+
+</html>
